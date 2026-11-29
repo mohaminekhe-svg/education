@@ -1,0 +1,34 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // الملف الشخصي للأستاذ: لا يُحذف من العميل
+    match /teachers/{uid} {
+      allow read, create, update: if isOwner(uid);
+      allow delete: if false;
+    }
+
+    // بيانات عادية: كل أستاذ يصل إلى مساحته فقط
+    match /teachers/{uid}/{col}/{doc} {
+      allow read, write: if isOwner(uid)
+        && col in ['students','groups','groupStudents','lessons','subjects',
+                   'levels','streams','notifications','settings'];
+    }
+
+    // السجلات المالية وسجل الحضور والعمليات: لا حذف أبداً
+    match /teachers/{uid}/{col}/{doc} {
+      allow read, create: if isOwner(uid) && col in ['attendance','payments'];
+      allow update: if isOwner(uid) && col in ['attendance','payments'];
+      allow delete: if false;
+    }
+    // سجل العمليات: إضافة وقراءة فقط (لا تعديل ولا حذف)
+    match /teachers/{uid}/activityLogs/{doc} {
+      allow read, create: if isOwner(uid);
+      allow update, delete: if false;
+    }
+  }
+}
