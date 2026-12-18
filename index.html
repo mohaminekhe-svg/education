@@ -398,6 +398,40 @@
     }
     .field input:focus { border-color: var(--primary); }
 
+
+    .session-boxes {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .session-box {
+      padding: 12px 6px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      font-weight: 800;
+      font-size: 0.92rem;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .session-box small {
+      font-size: 0.7rem;
+      font-weight: 600;
+      opacity: 0.8;
+    }
+    .session-box.selected {
+      background: #dcfce7;
+      border-color: var(--success);
+      color: #166534;
+    }
+
     .option-grid {
       display: flex;
       flex-wrap: wrap;
@@ -884,12 +918,14 @@
     }
 
     let payChoice = 4;
+    let payCurrentSession = 0; // 0 = لم يبدأ / جديد، 1 = الحصة 1، 2 = الحصة 2...
     function openPayModal(id) {
       const s = state.students.find(x => x.id === id);
       if (!s) return;
       const prog = getProgram(s.programId);
       const unitP = getUnitPrice(prog);
       payChoice = 4;
+      payCurrentSession = s.balance < 0 ? Math.abs(s.balance) : 0;
       openModal(`
         <div class="modal-header green">
           <span>دفع وتسوية: ${s.name}</span>
@@ -900,7 +936,36 @@
             الرصيد الحالي: <b>${s.balance}</b> حصص
           </div>
           <div class="field">
-            <label>اختر الباقة</label>
+            <label>في أي حصة هو الآن؟ (مربعات سريعة)</label>
+            <div class="session-boxes" id="current-session-boxes">
+              <button type="button" class="session-box ${payCurrentSession===0?'selected':''}" onclick="selectSessionBox(0, ${unitP}, ${prog.price4 || 0})">
+                <span>0</span><small>بداية</small>
+              </button>
+              <button type="button" class="session-box ${payCurrentSession===1?'selected':''}" onclick="selectSessionBox(1, ${unitP}, ${prog.price4 || 0})">
+                <span>1</span><small>الحصة 1</small>
+              </button>
+              <button type="button" class="session-box ${payCurrentSession===2?'selected':''}" onclick="selectSessionBox(2, ${unitP}, ${prog.price4 || 0})">
+                <span>2</span><small>الحصة 2</small>
+              </button>
+              <button type="button" class="session-box ${payCurrentSession===3?'selected':''}" onclick="selectSessionBox(3, ${unitP}, ${prog.price4 || 0})">
+                <span>3</span><small>الحصة 3</small>
+              </button>
+              <button type="button" class="session-box ${payCurrentSession===4?'selected':''}" onclick="selectSessionBox(4, ${unitP}, ${prog.price4 || 0})">
+                <span>4</span><small>الحصة 4</small>
+              </button>
+              <button type="button" class="session-box ${payCurrentSession===5?'selected':''}" onclick="selectSessionBox(5, ${unitP}, ${prog.price4 || 0})">
+                <span>5</span><small>الحصة 5</small>
+              </button>
+              <button type="button" class="session-box ${payCurrentSession===6?'selected':''}" onclick="selectSessionBox(6, ${unitP}, ${prog.price4 || 0})">
+                <span>6</span><small>الحصة 6</small>
+              </button>
+              <button type="button" class="session-box ${payCurrentSession===7?'selected':''}" onclick="selectSessionBox(7, ${unitP}, ${prog.price4 || 0})">
+                <span>7</span><small>الحصة 7</small>
+              </button>
+            </div>
+          </div>
+          <div class="field">
+            <label>اختر الباقة التي سيدفعها</label>
             <div class="option-grid">
               <button class="opt-btn selected" id="pay-opt-4" onclick="selectPayOpt(4, ${prog.price4 || 0})">باقة 4 حصص (+4)</button>
               <button class="opt-btn" id="pay-opt-1" onclick="selectPayOpt(1, ${unitP})">حصة واحدة (+1)</button>
@@ -919,6 +984,12 @@
       `);
     }
 
+    function selectSessionBox(num, unitP, price4) {
+      payCurrentSession = num;
+      const btns = document.querySelectorAll('#current-session-boxes .session-box');
+      btns.forEach((b, idx) => b.classList.toggle('selected', idx === num));
+    }
+
     function selectPayOpt(val, defaultPrice) {
       payChoice = val;
       [4, 1, 0].forEach(n => {
@@ -933,12 +1004,16 @@
       if (!s) return;
       const priceVal = document.getElementById('pay-price').value;
       const before = s.balance;
-      if (payChoice > 0) s.balance += payChoice;
+      const netAdd = payChoice > 0 ? (payChoice - payCurrentSession) : 0;
+      if (payChoice > 0) {
+        s.balance = payCurrentSession > 0 ? (payChoice - payCurrentSession) : (s.balance + payChoice);
+      }
+      const sessNote = payCurrentSession > 0 ? `من الحصة ${payCurrentSession} • ` : '';
       const label = payChoice === 0 ? 'مراجعة مجانية' : `دفع باقة +${payChoice} حصص`;
       s.history.unshift({
         type: label,
         date: nowStr(),
-        note: `${priceVal ? priceVal + ' دج • ' : ''}قبل: ${before} ← بعد: ${s.balance}`
+        note: `${sessNote}${priceVal ? priceVal + ' دج • ' : ''}قبل: ${before} ← بعد: ${s.balance}`
       });
       saveState();
       closeModal();
